@@ -124,7 +124,7 @@ The server will start at `http://127.0.0.1:8000`. You can view the automated Ope
 ### Step 5: Launch the Frontend Dashboard
 Since the frontend is built using zero-dependency Vanilla JS/CSS, you can launch it instantly:
 - Open `frontend/index.html` directly in your browser.
-- Alternatively, use a local server like VS Code's Live Server extension or Python's HTTP server:
+- Alternatively, open a **new terminal window/tab** (from the project root) and run a local Python HTTP server:
   ```bash
   cd frontend
   python -m http.server 5173
