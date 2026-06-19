@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MSME Order + Inventory Agent — AI-Powered Kirana Store Automation</title>
+  <meta name="description" content="AI-powered order processing and inventory management agent for Indian MSMEs. Built for UiPath AgentHack 2026." />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="style.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏪</text></svg>" />
+</head>
+
+<body>
+  <div class="app-container">
+
+    <!-- ====== HEADER ====== -->
+    <header class="app-header" id="app-header">
+      <div class="header-brand">
+        <div class="header-logo">🏪</div>
+        <div>
+          <div class="header-title">MSME Order Agent</div>
+          <div class="header-subtitle">AI-Powered Inventory & Order Automation for Indian Kirana Stores</div>
+        </div>
+      </div>
+      <div class="header-badges">
+        <span class="badge badge-live" id="badge-api-status">
+          <span class="pulse-dot"></span> API Connected
+        </span>
+        <span class="badge badge-uipath">⚡ UiPath Ready</span>
+        <span class="badge badge-gemini">✨ Gemini AI</span>
+      </div>
+    </header>
+
+    <!-- ====== TAB BAR ====== -->
+    <div class="tab-bar" id="tab-bar">
+      <button class="tab-btn active" data-tab="dashboard" id="tab-dashboard">
+        📊 Dashboard
+      </button>
+      <button class="tab-btn" data-tab="inventory" id="tab-inventory">
+        📦 Inventory
+      </button>
+      <button class="tab-btn" data-tab="analytics" id="tab-analytics">
+        📈 Analytics
+      </button>
+      <button class="tab-btn" data-tab="history" id="tab-history">
+        🕒 History
+      </button>
+      <button class="tab-btn" data-tab="architecture" id="tab-architecture">
+        🏗️ Architecture
+      </button>
+    </div>
+
+    <!-- ====== TAB: DASHBOARD ====== -->
+    <div class="tab-content active" id="content-dashboard">
+      <div class="main-grid">
+
+        <!-- LEFT: Input Panel -->
+        <div class="input-panel">
+
+          <!-- Order Input Card -->
+          <div class="card card-glow">
+            <div class="card-header">
+              <div class="card-icon card-icon-indigo">📝</div>
+              <span class="card-title">Process Order</span>
+              <span class="card-badge">AI Powered</span>
+            </div>
+            <div class="card-body">
+              <textarea
+                class="order-textarea"
+                id="order-input"
+                placeholder="Type an order in English, Hindi or Hinglish...&#10;&#10;Examples:&#10;• I need 10 kg rice, 5 litres oil, and 2 kg sugar&#10;• Bhai 15 kg atta aur 10 litre tel bhej do&#10;• hello bhaiya, 8kg dal, 3kg haldi bhej do"
+                spellcheck="false"
+              ></textarea>
+
+              <div class="language-indicator" id="language-indicator">
+                <span class="lang-tag" data-lang="en">English</span>
+                <span class="lang-tag" data-lang="hi">हिन्दी</span>
+                <span class="lang-tag" data-lang="mix">Hinglish</span>
+              </div>
+
+              <div class="btn-row" style="margin-top: 14px;">
+                <button class="btn btn-primary" id="btn-analyze" onclick="analyzeOrder()">
+                  🚀 Analyze Order
+                </button>
+                <button class="btn btn-danger" id="btn-clear" onclick="clearResults()">
+                  🗑️ Clear
+                </button>
+              </div>
+              <div class="shortcut-hint">⌨️ Ctrl+Enter to analyze</div>
+            </div>
+          </div>
+
+          <!-- Sample Orders Card -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-icon card-icon-violet">⚡</div>
+              <span class="card-title">Quick Samples</span>
+            </div>
+            <div class="card-body">
+              <div class="sample-orders" id="sample-orders">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- RIGHT: Results Panel -->
+        <div class="results-panel" id="results-panel">
+
+          <!-- Empty State -->
+          <div class="card results-empty" id="empty-state">
+            <div class="results-empty-icon">🤖</div>
+            <h3>Ready to Process Orders</h3>
+            <p>Enter an order message or pick a sample to run the 6-step AI agent pipeline.</p>
+            <div class="pipeline-preview">
+              <div class="preview-step">① Parse</div>
+              <div class="preview-arrow">→</div>
+              <div class="preview-step">② Check</div>
+              <div class="preview-arrow">→</div>
+              <div class="preview-step">③ Shortage</div>
+              <div class="preview-arrow">→</div>
+              <div class="preview-step">④ PR</div>
+              <div class="preview-arrow">→</div>
+              <div class="preview-step">⑤ Update</div>
+              <div class="preview-arrow">→</div>
+              <div class="preview-step">⑥ Summary</div>
+            </div>
+          </div>
+
+          <!-- Stats Row (hidden initially) -->
+          <div class="stats-row" id="stats-row" style="display: none;"></div>
+
+          <!-- Agent Pipeline Card (hidden initially) -->
+          <div class="card" id="pipeline-card" style="display: none;">
+            <div class="card-header">
+              <div class="card-icon card-icon-indigo">⚙️</div>
+              <span class="card-title">Agent Pipeline</span>
+              <span class="step-time" id="pipeline-total-time"></span>
+            </div>
+            <div class="card-body">
+              <div class="pipeline-steps" id="pipeline-steps"></div>
+            </div>
+          </div>
+
+          <!-- Confidence + Priority Card (hidden initially) -->
+          <div class="card" id="meters-card" style="display: none;">
+            <div class="card-header">
+              <div class="card-icon card-icon-teal">📈</div>
+              <span class="card-title">Decision Scores</span>
+              <span class="card-badge">UiPath Decision Engine</span>
+            </div>
+            <div class="card-body">
+              <div class="meter-row" id="meter-row"></div>
+            </div>
+          </div>
+
+          <!-- Items Table Card (hidden initially) -->
+          <div class="card" id="items-card" style="display: none;">
+            <div class="card-header">
+              <div class="card-icon card-icon-emerald">📋</div>
+              <span class="card-title">Item Breakdown</span>
+            </div>
+            <div class="card-body">
+              <table class="items-table" id="items-table">
+                <thead>
+                  <tr>
+                    <th>Item</th>
+                    <th>Requested</th>
+                    <th>Available</th>
+                    <th>Fulfilled</th>
+                    <th>Shortage</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="items-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Purchase Request Card (hidden initially) -->
+          <div class="card" id="pr-card" style="display: none;">
+            <div class="card-header">
+              <div class="card-icon card-icon-amber">🛒</div>
+              <span class="card-title">Purchase Request</span>
+            </div>
+            <div class="card-body">
+              <div class="pr-header" id="pr-header"></div>
+              <div class="pr-items" id="pr-items"></div>
+            </div>
+          </div>
+
+          <!-- Summary Card (hidden initially) -->
+          <div class="card" id="summary-card" style="display: none;">
+            <div class="card-header">
+              <div class="card-icon card-icon-sky">💬</div>
+              <span class="card-title">Business Summary</span>
+              <span class="card-badge">Gemini AI</span>
+            </div>
+            <div class="card-body">
+              <div class="summary-text" id="summary-text"></div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- ====== TAB: INVENTORY ====== -->
+    <div class="tab-content" id="content-inventory">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-icon card-icon-emerald">📦</div>
+          <span class="card-title">Current Inventory</span>
+          <button class="btn btn-secondary" style="margin-left: auto; padding: 6px 14px; font-size: 0.72rem;" onclick="loadInventory()">
+            🔄 Refresh
+          </button>
+        </div>
+        <div class="card-body">
+          <div class="inventory-grid" id="inventory-grid">
+            <p style="color: var(--text-muted); font-size: 0.82rem;">Loading inventory...</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====== TAB: ANALYTICS ====== -->
+    <div class="tab-content" id="content-analytics">
+      <div class="analytics-kpi-row" id="analytics-kpis">
+        <!-- Populated by JS -->
+      </div>
+
+      <div class="analytics-grid">
+        <!-- Top Ordered Items -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-icon card-icon-indigo">🏆</div>
+            <span class="card-title">Top Ordered Items</span>
+          </div>
+          <div class="card-body">
+            <div id="top-items-chart" class="bar-chart-container">
+              <p style="color: var(--text-muted); font-size: 0.82rem;">Loading analytics...</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Category Breakdown -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-icon card-icon-violet">🗂️</div>
+            <span class="card-title">Inventory by Category</span>
+          </div>
+          <div class="card-body">
+            <div id="category-chart" class="bar-chart-container">
+              <p style="color: var(--text-muted); font-size: 0.82rem;">Loading analytics...</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====== TAB: HISTORY ====== -->
+    <div class="tab-content" id="content-history">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-icon card-icon-violet">🕒</div>
+          <span class="card-title">Recent Orders</span>
+          <button class="btn btn-secondary" style="margin-left: auto; padding: 6px 14px; font-size: 0.72rem;" onclick="loadHistory()">
+            🔄 Refresh
+          </button>
+        </div>
+        <div class="card-body">
+          <div class="history-list" id="history-list">
+            <p style="color: var(--text-muted); font-size: 0.82rem;">Loading history...</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====== TAB: ARCHITECTURE ====== -->
+    <div class="tab-content" id="content-architecture">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-icon card-icon-sky">🏗️</div>
+          <span class="card-title">System Architecture</span>
+        </div>
+        <div class="card-body">
+          <div class="arch-diagram">
+            <div class="arch-section arch-input">
+              <div class="arch-label">📱 Input Layer</div>
+              <div class="arch-items">
+                <div class="arch-item">WhatsApp Messages</div>
+                <div class="arch-item">Voice Orders (Hindi/English)</div>
+                <div class="arch-item">Web Dashboard</div>
+              </div>
+            </div>
+
+            <div class="arch-arrow-down">▼</div>
+
+            <div class="arch-section arch-agent">
+              <div class="arch-label">🤖 AI Agent Pipeline (6 Steps)</div>
+              <div class="arch-pipeline">
+                <div class="arch-step step-1">
+                  <div class="arch-step-num">1</div>
+                  <div class="arch-step-name">Parse Order</div>
+                  <div class="arch-step-tech">Gemini AI</div>
+                </div>
+                <div class="arch-step-arrow">→</div>
+                <div class="arch-step step-2">
+                  <div class="arch-step-num">2</div>
+                  <div class="arch-step-name">Check Inventory</div>
+                  <div class="arch-step-tech">SQLite</div>
+                </div>
+                <div class="arch-step-arrow">→</div>
+                <div class="arch-step step-3">
+                  <div class="arch-step-num">3</div>
+                  <div class="arch-step-name">Detect Shortages</div>
+                  <div class="arch-step-tech">Logic Engine</div>
+                </div>
+                <div class="arch-step-arrow">→</div>
+                <div class="arch-step step-4">
+                  <div class="arch-step-num">4</div>
+                  <div class="arch-step-name">Purchase Request</div>
+                  <div class="arch-step-tech">Auto/Approval</div>
+                </div>
+                <div class="arch-step-arrow">→</div>
+                <div class="arch-step step-5">
+                  <div class="arch-step-num">5</div>
+                  <div class="arch-step-name">Update Stock</div>
+                  <div class="arch-step-tech">SQLite</div>
+                </div>
+                <div class="arch-step-arrow">→</div>
+                <div class="arch-step step-6">
+                  <div class="arch-step-num">6</div>
+                  <div class="arch-step-name">Summary</div>
+                  <div class="arch-step-tech">Gemini AI</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="arch-arrow-down">▼</div>
+
+            <div class="arch-section arch-orchestration">
+              <div class="arch-label">⚡ UiPath Orchestration Layer</div>
+              <div class="arch-items">
+                <div class="arch-item highlight">Maestro BPMN Workflow</div>
+                <div class="arch-item">Action Center (Human-in-Loop)</div>
+                <div class="arch-item">Decision Engine</div>
+                <div class="arch-item">API Workflow Integration</div>
+              </div>
+            </div>
+
+            <div class="arch-arrow-down">▼</div>
+
+            <div class="arch-section arch-output">
+              <div class="arch-label">📊 Outputs</div>
+              <div class="arch-items">
+                <div class="arch-item">Order Fulfillment</div>
+                <div class="arch-item">Purchase Requests</div>
+                <div class="arch-item">Business Analytics</div>
+                <div class="arch-item">Audit Trail</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tech Stack Card -->
+      <div class="card" style="margin-top: 20px;">
+        <div class="card-header">
+          <div class="card-icon card-icon-teal">🛠️</div>
+          <span class="card-title">Technology Stack</span>
+        </div>
+        <div class="card-body">
+          <div class="tech-stack-grid">
+            <div class="tech-item">
+              <div class="tech-icon">🐍</div>
+              <div class="tech-name">FastAPI</div>
+              <div class="tech-desc">High-performance Python API</div>
+            </div>
+            <div class="tech-item">
+              <div class="tech-icon">✨</div>
+              <div class="tech-name">Google Gemini</div>
+              <div class="tech-desc">Multilingual LLM (gemini-2.0-flash)</div>
+            </div>
+            <div class="tech-item">
+              <div class="tech-icon">⚡</div>
+              <div class="tech-name">UiPath Platform</div>
+              <div class="tech-desc">Maestro BPMN Orchestration</div>
+            </div>
+            <div class="tech-item">
+              <div class="tech-icon">🗄️</div>
+              <div class="tech-name">SQLite</div>
+              <div class="tech-desc">Lightweight persistent storage</div>
+            </div>
+            <div class="tech-item">
+              <div class="tech-icon">🌐</div>
+              <div class="tech-name">Vanilla JS</div>
+              <div class="tech-desc">Zero-dependency frontend</div>
+            </div>
+            <div class="tech-item">
+              <div class="tech-icon">🏗️</div>
+              <div class="tech-name">Gemini CLI</div>
+              <div class="tech-desc">Coding agent for development</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====== FOOTER ====== -->
+    <footer class="app-footer">
+      <div class="footer-content">
+        <span>MSME Order + Inventory Agent</span>
+        <span class="footer-sep">·</span>
+        <span>Built for <a href="https://uipath-agenthack.devpost.com/" target="_blank" rel="noopener">UiPath AgentHack 2026</a></span>
+        <span class="footer-sep">·</span>
+        <span>Powered by Google Gemini + FastAPI + UiPath</span>
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- Invoice Modal -->
+  <div class="modal-overlay" id="invoice-modal">
+    <div class="modal-container">
+      <div class="modal-header">
+        <span class="modal-title">🧾 Invoice Details</span>
+        <button class="modal-close" onclick="closeInvoiceModal()">&times;</button>
+      </div>
+      <div class="modal-body" id="invoice-modal-body">
+        <!-- Receipt populated dynamically by JS -->
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="printReceipt()">🖨️ Print Receipt</button>
+        <button class="btn btn-primary" onclick="closeInvoiceModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
