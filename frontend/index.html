@@ -43,6 +43,9 @@
       <button class="tab-btn" data-tab="inventory" id="tab-inventory">
         📦 Inventory
       </button>
+      <button class="tab-btn" data-tab="reorders" id="tab-reorders">
+        🛒 Reorders
+      </button>
       <button class="tab-btn" data-tab="analytics" id="tab-analytics">
         📈 Analytics
       </button>
@@ -85,6 +88,9 @@
               <div class="btn-row" style="margin-top: 14px;">
                 <button class="btn btn-primary" id="btn-analyze" onclick="analyzeOrder()">
                   🚀 Analyze Order
+                </button>
+                <button class="btn btn-secondary" id="btn-voice" onclick="toggleVoiceInput()">
+                  🎤 Speak Order
                 </button>
                 <button class="btn btn-danger" id="btn-clear" onclick="clearResults()">
                   🗑️ Clear
@@ -223,6 +229,24 @@
         <div class="card-body">
           <div class="inventory-grid" id="inventory-grid">
             <p style="color: var(--text-muted); font-size: 0.82rem;">Loading inventory...</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====== TAB: REORDERS ====== -->
+    <div class="tab-content" id="content-reorders">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-icon card-icon-amber">🛒</div>
+          <span class="card-title">Purchase Requests & Approvals</span>
+          <button class="btn btn-secondary" style="margin-left: auto; padding: 6px 14px; font-size: 0.72rem;" onclick="loadReorders()">
+            🔄 Refresh
+          </button>
+        </div>
+        <div class="card-body">
+          <div class="history-list" id="reorders-list">
+            <p style="color: var(--text-muted); font-size: 0.82rem;">Loading purchase requests...</p>
           </div>
         </div>
       </div>
@@ -440,6 +464,9 @@
       </div>
       <div class="modal-footer">
         <button class="btn btn-secondary" onclick="printReceipt()">🖨️ Print Receipt</button>
+        <button class="btn btn-secondary" style="border-color: rgba(16, 185, 129, 0.35); color: var(--accent-emerald);" onclick="shareWhatsApp()">
+          🟢 Share on WhatsApp
+        </button>
         <button class="btn btn-primary" onclick="closeInvoiceModal()">Close</button>
       </div>
     </div>

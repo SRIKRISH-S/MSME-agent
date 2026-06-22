@@ -80,18 +80,44 @@ def get_purchase_requests(limit: int = 20) -> list[dict]:
 
 
 def approve_purchase_request(pr_id: int) -> dict | None:
-    """Mark a purchase request as approved."""
+    """Mark a purchase request as approved and replenish inventory stock."""
     with get_db() as conn:
+        row = conn.execute(
+            "SELECT * FROM purchase_requests WHERE id = ?", (pr_id,)
+        ).fetchone()
+        if not row:
+            return None
+
+        pr = dict(row)
+        if pr["status"] == "approved":
+            # Already approved, avoid double-replenishment
+            pr["items"] = json.loads(pr["items_json"])
+            del pr["items_json"]
+            return pr
+
+        items = json.loads(pr["items_json"])
+
+        # Update status
         conn.execute(
             "UPDATE purchase_requests SET status = 'approved' WHERE id = ?",
             (pr_id,),
         )
-        row = conn.execute(
+
+        # Replenish stock
+        for item in items:
+            conn.execute(
+                "UPDATE inventory SET quantity = quantity + ? WHERE LOWER(item_name) = LOWER(?)",
+                (item["quantity_needed"], item["item_name"]),
+            )
+
+        # Retrieve the updated purchase request row
+        updated_row = conn.execute(
             "SELECT * FROM purchase_requests WHERE id = ?", (pr_id,)
         ).fetchone()
-        if row:
-            pr = dict(row)
-            pr["items"] = json.loads(pr["items_json"])
-            del pr["items_json"]
-            return pr
+
+        if updated_row:
+            updated_pr = dict(updated_row)
+            updated_pr["items"] = json.loads(updated_pr["items_json"])
+            del updated_pr["items_json"]
+            return updated_pr
         return None

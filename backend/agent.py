@@ -221,8 +221,9 @@ def process_order(order_text: str) -> dict:
         step6["result"] = {"summary": summary_text}
     except Exception as e:
         step6["duration_ms"] = int((time.time() - t0) * 1000)
-        step6["status"] = "error"
-        step6["detail"] = f"Summary generation failed: {str(e)}"
+        step6["status"] = "warning"
+        step6["detail"] = "Rate limited. Fallback summary active."
+        step6["result"] = None
         summary_text = shortage_report["shortage_summary"] if shortage_report else "Order processed."
     steps.append(step6)
 

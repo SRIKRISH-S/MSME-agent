@@ -7,7 +7,9 @@ and messy MSME order formats.
 import json
 import re
 import logging
+import time
 from google import genai
+from google.genai.errors import APIError
 from config import GEMINI_API_KEY, GEMINI_MODEL
 from database import get_db
 
@@ -88,24 +90,34 @@ def parse_order(order_text: str) -> list[dict]:
         order_text=order_text,
     )
 
-    try:
-        response = client.models.generate_content(
-            model=GEMINI_MODEL,
-            contents=prompt,
-            config=genai.types.GenerateContentConfig(
-                system_instruction="You are a precise JSON extraction assistant. You MUST return ONLY a valid JSON array. No explanation, no markdown fences, no extra text. Just the JSON array.",
-                temperature=0.1,
-                max_output_tokens=500,
-            ),
-        )
-
-        raw_text = response.text.strip()
-        logger.info(f"Raw LLM response: {raw_text}")
-
-    except Exception as e:
-        logger.error(f"Gemini API call failed: {e}")
-        # Fall back to regex-based extraction
-        return _fallback_parse(order_text, inventory_items)
+    max_retries = 3
+    delay = 1.5
+    raw_text = ""
+    for attempt in range(max_retries):
+        try:
+            response = client.models.generate_content(
+                model=GEMINI_MODEL,
+                contents=prompt,
+                config=genai.types.GenerateContentConfig(
+                    system_instruction="You are a precise JSON extraction assistant. You MUST return ONLY a valid JSON array. No explanation, no markdown fences, no extra text. Just the JSON array.",
+                    temperature=0.1,
+                    max_output_tokens=500,
+                ),
+            )
+            raw_text = response.text.strip()
+            logger.info(f"Raw LLM response: {raw_text}")
+            break
+        except APIError as e:
+            if e.code == 429 and attempt < max_retries - 1:
+                logger.warning(f"Gemini API rate limited (429) during order parsing. Retrying in {delay}s...")
+                time.sleep(delay)
+                delay *= 2
+            else:
+                logger.error(f"Gemini API call failed: {e}")
+                return _fallback_parse(order_text, inventory_items)
+        except Exception as e:
+            logger.error(f"Gemini API call failed: {e}")
+            return _fallback_parse(order_text, inventory_items)
 
     cleaned = _clean_llm_response(raw_text)
     logger.info(f"Cleaned response: {cleaned}")

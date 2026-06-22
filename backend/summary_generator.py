@@ -3,9 +3,13 @@ Summary Generator — Uses Google Gemini to produce a clean, professional
 business summary of the entire order processing result.
 """
 
+import time
+import logging
 from google import genai
+from google.genai.errors import APIError
 from config import GEMINI_API_KEY, GEMINI_MODEL
 
+logger = logging.getLogger(__name__)
 client = genai.Client(api_key=GEMINI_API_KEY)
 
 SUMMARY_PROMPT = """You are a business report assistant for an Indian MSME/kirana store.
@@ -58,14 +62,26 @@ def generate_summary(
         fulfilled_items=str(fulfilled_items),
     )
 
-    response = client.models.generate_content(
-        model=GEMINI_MODEL,
-        contents=prompt,
-        config=genai.types.GenerateContentConfig(
-            system_instruction="You are a concise business report writer for Indian MSME stores.",
-            temperature=0.3,
-            max_output_tokens=400,
-        ),
-    )
+    max_retries = 3
+    delay = 1.5
+    for attempt in range(max_retries):
+        try:
+            response = client.models.generate_content(
+                model=GEMINI_MODEL,
+                contents=prompt,
+                config=genai.types.GenerateContentConfig(
+                    system_instruction="You are a concise business report writer for Indian MSME stores.",
+                    temperature=0.3,
+                    max_output_tokens=400,
+                ),
+            )
+            return response.text.strip()
+        except APIError as e:
+            if e.code == 429 and attempt < max_retries - 1:
+                logger.warning(f"Gemini API rate limited (429) during summary generation. Retrying in {delay}s...")
+                time.sleep(delay)
+                delay *= 2
+            else:
+                raise e
 
-    return response.text.strip()
+    raise APIError("Failed to generate summary after retries")

@@ -49,6 +49,7 @@ function initTabs() {
 
       // Refresh data when switching tabs
       if (target === "inventory") loadInventory();
+      if (target === "reorders") loadReorders();
       if (target === "history") loadHistory();
       if (target === "analytics") loadAnalytics();
     });
@@ -324,6 +325,7 @@ function renderPipelineSteps(steps, totalMs) {
 function getStepIcon(status) {
   switch (status) {
     case "completed": return "✅";
+    case "warning": return "⚠️";
     case "running": return "⏳";
     case "skipped": return "⏭️";
     case "error": return "❌";
@@ -1054,4 +1056,233 @@ function printReceipt() {
     </html>
   `);
   printWindow.document.close();
+}
+
+// ============================================================
+// Reorders & Approvals Tab Logic
+// ============================================================
+
+async function loadReorders() {
+  const list = document.getElementById("reorders-list");
+  list.innerHTML = '<p style="color: var(--text-muted); font-size: 0.82rem;">Loading purchase requests...</p>';
+
+  try {
+    const res = await fetch(`${API_BASE}/api/purchase-requests?limit=20`);
+    if (!res.ok) throw new Error("Failed to load purchase requests");
+    const data = await res.json();
+    const prs = data.purchase_requests || [];
+
+    if (prs.length === 0) {
+      list.innerHTML = '<p style="color: var(--text-muted); font-size: 0.82rem;">No purchase requests found.</p>';
+      return;
+    }
+
+    list.innerHTML = prs
+      .map((pr) => {
+        const itemsSummary = pr.items
+          .map((i) => `• ${escapeHtml(i.item_name)} (${i.quantity_needed} ${escapeHtml(i.unit)} @ ₹${i.unit_price})`)
+          .join("<br>");
+        
+        let statusBadge = "";
+        let actionBtn = "";
+
+        if (pr.status === "needs_approval") {
+          statusBadge = `<span class="pr-status-badge pr-status-pending">🔒 Needs Approval</span>`;
+          actionBtn = `<button class="btn btn-primary" style="padding: 6px 14px; font-size: 0.72rem; border-radius: var(--radius-sm);" onclick="approveReorder(${pr.id})">✅ Approve & Replenish</button>`;
+        } else if (pr.status === "approved") {
+          statusBadge = `<span class="pr-status-badge pr-status-approved">✅ Approved</span>`;
+          actionBtn = `<button class="btn btn-secondary" style="padding: 6px 14px; font-size: 0.72rem; border-radius: var(--radius-sm);" disabled>Replenished</button>`;
+        } else {
+          statusBadge = `<span class="pr-status-badge pr-status-auto">⚡ Auto Approved</span>`;
+          actionBtn = `<button class="btn btn-secondary" style="padding: 6px 14px; font-size: 0.72rem; border-radius: var(--radius-sm);" disabled>Replenished</button>`;
+        }
+
+        const dateStr = new Date(pr.created_at).toLocaleDateString("en-IN", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit"
+        });
+
+        return `
+          <div class="reorder-card" id="reorder-card-${pr.id}">
+            <div class="reorder-info">
+              <div class="reorder-meta">
+                <span class="reorder-id">PR #${pr.id}</span>
+                <span>Order ID: #${pr.order_id}</span>
+                <span>${dateStr}</span>
+              </div>
+              <div class="reorder-items-summary" style="margin-top: 6px;">
+                ${itemsSummary}
+              </div>
+            </div>
+            <div class="reorder-actions">
+              <div class="reorder-amount">₹${pr.total_estimated_cost.toLocaleString("en-IN")}</div>
+              ${statusBadge}
+              ${actionBtn}
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+  } catch (err) {
+    list.innerHTML = `<p style="color: var(--accent-rose); font-size: 0.82rem;">⚠️ Error: ${err.message}</p>`;
+  }
+}
+
+async function approveReorder(prId) {
+  const card = document.getElementById(`reorder-card-${prId}`);
+  try {
+    const res = await fetch(`${API_BASE}/api/purchase-requests/${prId}/approve`, {
+      method: "PUT",
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || `HTTP ${res.status}`);
+    }
+
+    showToast("success", `✅ PR #${prId} approved and stock replenished!`);
+    
+    // Add success flash effect
+    if (card) {
+      card.style.borderColor = "var(--accent-emerald)";
+      card.style.background = "rgba(16, 185, 129, 0.05)";
+    }
+    
+    setTimeout(() => {
+      loadReorders();
+    }, 800);
+  } catch (err) {
+    showToast("error", `❌ Failed to approve PR: ${err.message}`);
+  }
+}
+
+// ============================================================
+// Voice Input Simulation (Web Speech API)
+// ============================================================
+
+let recognition = null;
+let isListening = false;
+
+function initVoiceInput() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    console.warn("Speech Recognition not supported in this browser.");
+    return;
+  }
+
+  recognition = new SpeechRecognition();
+  recognition.continuous = false;
+  recognition.interimResults = false;
+  recognition.lang = 'hi-IN'; // Supports Hindi/English/Hinglish transcription
+
+  recognition.onstart = () => {
+    isListening = true;
+    const btn = document.getElementById("btn-voice");
+    if (btn) {
+      btn.innerHTML = '🛑 Stop Listening';
+      btn.classList.add("pulse-red");
+    }
+    showToast("info", "🎤 Listening... Speak order details (English/Hindi/Hinglish).");
+  };
+
+  recognition.onend = () => {
+    isListening = false;
+    const btn = document.getElementById("btn-voice");
+    if (btn) {
+      btn.innerHTML = '🎤 Speak Order';
+      btn.classList.remove("pulse-red");
+    }
+  };
+
+  recognition.onerror = (e) => {
+    console.error("Speech recognition error", e.error);
+    showToast("error", `Speech Recognition error: ${e.error}`);
+    isListening = false;
+    const btn = document.getElementById("btn-voice");
+    if (btn) {
+      btn.innerHTML = '🎤 Speak Order';
+      btn.classList.remove("pulse-red");
+    }
+  };
+
+  recognition.onresult = (event) => {
+    const transcript = event.results[0][0].transcript;
+    const input = document.getElementById("order-input");
+    if (input) {
+      input.value = (input.value.trim() + " " + transcript).trim();
+      input.focus();
+    }
+    showToast("success", `📝 Transcribed: "${transcript}"`);
+  };
+}
+
+function toggleVoiceInput() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    showToast("error", "❌ Speech recognition is not supported in this browser (Chrome/Edge recommended).");
+    return;
+  }
+
+  if (!recognition) {
+    initVoiceInput();
+  }
+
+  if (isListening) {
+    recognition.stop();
+  } else {
+    try {
+      recognition.start();
+    } catch (err) {
+      console.error(err);
+      isListening = false;
+    }
+  }
+}
+
+// ============================================================
+// WhatsApp Invoice Sharing
+// ============================================================
+
+function shareWhatsApp() {
+  if (!currentInvoiceData) {
+    showToast("error", "No invoice loaded to share.");
+    return;
+  }
+
+  const data = currentInvoiceData;
+  const dateStr = new Date(data.created_at).toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit"
+  });
+
+  const itemsText = data.items.map((item, idx) => 
+    `*${idx + 1}. ${item.item_name}*: ${item.qty} ${item.unit} @ ₹${item.unit_price.toFixed(2)} = ₹${item.total.toFixed(2)}`
+  ).join("\n");
+
+  const message = `*APNA KIRANA STORE*
+Shop No. 12, Main Bazar, New Delhi
+------------------------------------------
+*Invoice*: ${data.invoice_number}
+*Order ID*: #${data.order_id}
+*Date*: ${dateStr}
+------------------------------------------
+*Items Fulfilled*:
+${itemsText}
+
+*Subtotal*: ₹${data.subtotal.toFixed(2)}
+*CGST (9%)*: ₹${data.cgst.toFixed(2)}
+*SGST (9%)*: ₹${data.sgst.toFixed(2)}
+*Grand Total*: *₹${data.grand_total.toFixed(2)}*
+------------------------------------------
+Thank you for shopping with us!
+Powered by Gemini + UiPath Automation`;
+
+  const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
+  window.open(url, '_blank');
 }

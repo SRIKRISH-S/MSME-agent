@@ -1,23 +1,56 @@
 # 🏪 MSME Order + Inventory Agent — AI-Powered Kirana Store Automation
 
 > **Submission for UiPath AgentHack 2026**  
-> *Empowering small Indian retail businesses (Kirana stores) with Google Gemini AI and UiPath Automation Cloud orchestration.*
+> *Empowering small Indian retail businesses (Kirana stores) with Google Gemini AI, robust local fallbacks, and UiPath Automation Cloud orchestration.*
+
+---
+
+## ⚡ 🏆 Judge Quick Start (Run in 30 Seconds!)
+
+Judges can run this application locally to test all features instantly, even if they don't have a Google Gemini API key or a live UiPath Robot setup configured:
+
+### Step 1: Set Up & Config
+1. **Clone & Configure**: Copy the `.env.example` file to `.env`:
+   ```bash
+   cp .env.example .env
+   ```
+2. **API Key (Optional)**: Open `.env` and add your `GEMINI_API_KEY`. 
+   *(Note: If you do not have a Gemini key, the application automatically runs a robust Local Regex Parser fallback to parse orders and use default summaries, making it fully testable immediately!)*
+
+### Step 2: Install & Initialize
+1. **Install Python Packages**:
+   ```bash
+   cd backend
+   pip install -r requirements.txt
+   ```
+2. **Seed the Inventory**: Initialize the SQLite database with default categories (oil, flour, rice, soap, dairy, etc.):
+   ```bash
+   python seed_data.py
+   ```
+
+### Step 3: Run the Servers
+1. **Start the FastAPI Backend** (from the `backend` directory):
+   ```bash
+   uvicorn main:app --reload
+   ```
+2. **Start the Frontend Dashboard**: 
+   Open `frontend/index.html` directly in any web browser! (Or serve it using python: `cd frontend && python -m http.server 5173`).
 
 ---
 
 ## 📖 Project Overview
 
-Small retail businesses (Kirana stores) in India process dozens of customer orders daily via text messages, handwritten lists, and voice notes. They are written in a mix of English, Hindi, and Hinglish (e.g., *"Bhai 15 kg atta aur 10 litre tel bhej do"*). Manually reading these orders, checking stock, making shopping lists for shortages, and updating ledgers is time-consuming and error-prone.
+Small retail businesses (Kirana stores) in India process dozens of customer orders daily via WhatsApp, text messages, and voice notes. They are written in informal, multilingual text (Hinglish/Hindi-English mixed, e.g., *"Bhai 15 kg atta aur 10 litre tel bhej do"*). Manually reading these orders, checking stock, making supplier lists for shortages, and updating ledgers is slow and error-prone.
 
 The **MSME Order + Inventory Agent** automates this entire lifecycle:
-1. **Receives order messages** in natural, multilingual text (English, Hindi, Hinglish, or mixed).
+1. **Receives order messages** in natural, multilingual text (English, Hindi, or Hinglish).
 2. **Parses & extracts items/quantities** using Google Gemini AI, mapping informal names (like *atta*, *cheeni*, *tel*) to inventory items.
 3. **Checks real-time inventory** using a local SQLite database.
 4. **Detects shortages** and calculates estimated costs of replenishment.
-5. **Generates structured Purchase Requests (PRs)** automatically. If a PR is high value (above ₹10,000), it routes for manual human approval.
+5. **Generates structured Purchase Requests (PRs)** automatically. If a PR is high value (above ₹10,000), it routes for approval.
 6. **Deducts fulfilled stock** and saves the order record.
 7. **Generates a professional business summary** via Google Gemini.
-8. **Orchestrates decisions with UiPath Automation Cloud** for seamless automation.
+8. **Orchestrates decisions with UiPath Automation Cloud** for seamless backend automation.
 
 ---
 
@@ -35,7 +68,7 @@ graph TD
         C2 --> C3[③ Detect Shortages - Logic Engine]
         C3 --> C4[④ Generate Purchase Request - DB]
         C4 --> C5[⑤ Update Inventory - Stock Deduction]
-        C5 --> C6[⑥ Generate Summary - Gemini AI]
+        C5 --> C6[⑥ Generate Summary - Gemini AI/Fallback]
     end
     
     C6 --> D[📊 Web Dashboard Updates]
@@ -52,21 +85,22 @@ graph TD
 
 ## 🚀 Key Features
 
-### 1. 🌐 Multilingual AI Parsing (English / हिन्दी / Hinglish)
-Handles messy, real-world customer text messages. Using `gemini-2.0-flash`, it maps colloquial words like *chini* or *atta* to catalog items like *sugar* and *wheat flour*, handling units, quantities, and abbreviations accurately.
+### 1. 🎤 Multilingual Voice Order Simulation (Web Speech API)
+Judges can click the **Speak Order 🎤** button on the dashboard to speak an order. Hooked into browser-native speech recognition (`hi-IN`), it transcribes spoken Hinglish, Hindi, and English (e.g., *"dus kilo chini aur pachas packet biscuit"* or *"need 5 kg rice"*), automatically populating the parser text area.
 
-### 2. ⚡ Enterprise-Grade UiPath Integration
+### 2. 🏪 Standing PR approvals & Stock Replenishment
+The dashboard includes a dedicated **Reorders** tab that simulates UiPath Action Center's approval screen. When shortages trigger a pending Purchase Request, the store owner can click **Approve & Replenish** directly in the UI. This increments the inventory items in the database in real-time, completing the automation loop.
+
+### 3. 🟢 WhatsApp Invoice/Receipt Sharing
+Once an order is parsed and stock is allocated, the dashboard generates a professional, physical-receipt styled invoice. Click **Share on WhatsApp 🟢** to instantly generate a beautifully formatted receipt text message and open WhatsApp to send it directly to the customer.
+
+### 4. 🧠 Hybrid LLM + Regex Parser Fallback
+If the Gemini API key runs out of daily quota (429 Rate Limit) or is not provided, the application automatically switches to:
+- A custom **Regex Fallback Parser** that extracts quantities and matches colloquial Hinglish terms to inventory items.
+- A **Warning Status Badge ⚠️** for the summary step of the pipeline instead of crashing, ensuring the UI remains active and successful.
+
+### 5. ⚡ Enterprise-Grade UiPath Integration
 Exposes a dedicated automation endpoint (`/api/uipath/process-order`) that computes structured decision factors (e.g., `confidence_score`, `priority_score`, `reorder_recommendation`, `needs_human_review`). This allows UiPath Robots to orchestrate stock refills, email vendors, and trigger approvals without complex scripting.
-
-### 3. 👥 Human-in-the-Loop Safeguards
-Implements financial threshold rules. High-value shortage purchases (e.g., total restocking cost exceeding ₹10,000) are flagged for human approval. These can be integrated directly with **UiPath Action Center**.
-
-### 4. 📈 Business Intelligence Dashboard
-A premium glassmorphic user interface loaded with:
-- **Real-Time KPIs**: Order success rate, inventory health score, total catalog valuation, and pending reorder funds.
-- **Dynamic CSS Bar Charts**: Live visualization of top ordered items and inventory values by category.
-- **Audit Logs**: Full history log of orders and their statuses.
-- **Physical-Receipt Styled Invoices**: Instant PDF-style print and preview tool for store owners to generate receipts for customer collections.
 
 ---
 
@@ -75,61 +109,8 @@ A premium glassmorphic user interface loaded with:
 - **Backend Framework**: [FastAPI](https://fastapi.tiangolo.com/) (Python)
 - **AI Models**: [Google Gemini 2.0 Flash](https://aistudio.google.com/) via the new `google-genai` SDK
 - **Database**: SQLite (WAL mode enabled for concurrent reads/writes)
-- **Frontend**: Vanilla HTML5, CSS3 Variables (Dark glassmorphism, animated gradients), Vanilla JavaScript
+- **Frontend**: Vanilla HTML5, CSS3 Variables (Dark glassmorphism, animated gradients), Vanilla JavaScript (No-build system, zero-dependency)
 - **Orchestration**: UiPath Maestro BPMN Workflow & Action Center
-
----
-
-## 🚀 Setup and Installation
-
-### Prerequisites
-- Python 3.9 or higher
-- A Google Gemini API Key (Get a free key at [Google AI Studio](https://aistudio.google.com/))
-
-### Step 1: Clone and Configure
-1. Navigate to the project root directory.
-2. Create a `.env` file from the example template:
-   ```bash
-   cp .env.example .env
-   ```
-3. Open the `.env` file and insert your Google Gemini API Key:
-   ```env
-   GEMINI_API_KEY=your_actual_gemini_api_key_here
-   ```
-
-### Step 2: Install Backend Dependencies
-1. Navigate to the `backend` directory:
-   ```bash
-   cd backend
-   ```
-2. Install the required Python packages:
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-### Step 3: Seed Database
-Populate your SQLite database with default inventory items (rice, oil, sugar, tea, flour, soap, etc.) by running:
-```bash
-python seed_data.py
-```
-This will initialize the SQLite database at `backend/data/msme_agent.db` and log the seeded categories.
-
-### Step 4: Run the Backend Server
-Start the FastAPI app using Uvicorn:
-```bash
-uvicorn main:app --reload
-```
-The server will start at `http://127.0.0.1:8000`. You can view the automated OpenAPI documentation at `http://127.0.0.1:8000/docs`.
-
-### Step 5: Launch the Frontend Dashboard
-Since the frontend is built using zero-dependency Vanilla JS/CSS, you can launch it instantly:
-- Open `frontend/index.html` directly in your browser.
-- Alternatively, open a **new terminal window/tab** (from the project root) and run a local Python HTTP server:
-  ```bash
-  cd frontend
-  python -m http.server 5173
-  ```
-- Visit `http://localhost:5173` to see the dashboard.
 
 ---
 
