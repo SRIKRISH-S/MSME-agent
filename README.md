@@ -5,6 +5,30 @@
 
 ---
 
+## 🔍 UiPath AgentHack 2026 Submission Specifications
+
+This project is submitted under **Track 2: UiPath Maestro BPMN**. Below is the direct mapping of our solution to the hackathon's qualification criteria:
+
+### 1. Project Description & Problem Solved
+* **The Problem**: Small retail grocery stores (Kirana stores) in India receive dozens of daily customer orders via text messages (WhatsApp, SMS) in mixed, informal languages (English, Hindi, Hinglish). Manually checking inventory, identifying shortages, raising purchase requests, and compiling customer invoices is highly slow, error-prone, and leads to direct inventory loss and stockouts.
+* **The Solution**: An AI-powered retail assistant that receives unstructured, multilingual text/voice orders, utilizes a local FastAPI server to match items to inventory, automatically identifies shortages, compiles estimated restocking values, and integrates with **UiPath Automation Cloud** to orchestrate reorder gates and human-in-the-loop approvals.
+
+### 2. UiPath Components Used
+* **UiPath Maestro (BPMN 2.0)**: Coordinates the end-to-end execution of the order verification pipeline.
+* **UiPath Action Center**: Suspend-and-resume workflow node that routes high-value shortage purchase requests (exceeding ₹10,000) to manager inbox.
+* **UiPath Integration Service**: Outbound HTTP Request block that connects the BPMN flow to the FastAPI backend API.
+* **SimpleApprovalApp**: Pre-built User Task template app used inside Action Center to present the Gemini-generated shortage details.
+
+### 3. Agent Type
+* **Agent Type**: **Hybrid (Coded + Low-Code)**
+  * **Coded Agent Logic**: Python FastAPI backend incorporating the new `google-genai` SDK for Gemini 2.0 Flash parsing, matching, and summary logic.
+  * **Low-Code Orchestration**: UiPath Studio Web BPMN process coordinating HTTP execution, gateway routing conditions, and Action Center task allocations.
+
+### 4. Setup & Setup Instructions
+*(See the detailed Step-by-Step guide below to run the backend, frontend, localtunnel, and import/configure the UiPath workflow)*
+
+---
+
 ## ⚡ 🏆 Judge Quick Start (Run in 30 Seconds!)
 
 Judges can run this application locally to test all features instantly, even if they don't have a Google Gemini API key or a live UiPath Robot setup configured:
@@ -35,6 +59,51 @@ Judges can run this application locally to test all features instantly, even if 
    ```
 2. **Start the Frontend Dashboard**: 
    Open `frontend/index.html` directly in any web browser! (Or serve it using python: `cd frontend && python -m http.server 5173`).
+
+---
+
+## ⚙️ UiPath Maestro BPMN Workflow Configuration Guide
+
+To configure and run the Orchestration Workflow inside the UiPath Labs Environment:
+
+### Step 1: Enable the Actions Service in UiPath Labs
+1. Log in to your assigned **UiPath Labs Staging Environment** (the URL in the format `https://staging.uipath.com/hackathon26_xxx/`).
+2. Go to **Admin** on the left sidebar.
+3. In the **Tenants** list, click the three dots (`...`) next to **`DefaultTenant`** (or your active tenant name) and click **Edit Services**.
+4. Check the box for **`Actions`** (Action Center) to enable it, then click **Save**.
+
+### Step 2: Configure the BPMN Flow in UiPath Studio Web
+1. Open **Studio Web** inside your Labs environment and click **New Project** -> **Maestro Business Process (BPMN)**.
+2. Design the process skeleton as follows:
+   * **Start Event** (e.g. `MSME-agent`) -> **HTTP Request** block -> **Exclusive Gateway** (`X`) -> Two branches:
+     * **Branch 1 (Human Approval)**: Connects the Gateway to the **`SimpleApprovalApp`** User Task.
+     * **Branch 2 (Auto Approval)**: Connects the Gateway to the final **End Event** circle.
+3. Select the **HTTP Request** block:
+   * **URL**: Set to your public API tunnel endpoint (e.g., `https://your-tunnel-subdomain.loca.lt/api/uipath/process-order`).
+   * **Method**: `POST`.
+   * **Body**: `{"order_text": "Please send 100 kg rice, 50 kg sugar, 20 kg tea, and 15 kg ghee urgently"}`.
+   * **Outputs**: Create and assign a variable named `body` to the **Response body** field.
+4. Configure the sequence flows (arrows) leaving the **Exclusive Gateway**:
+   * Select the **horizontal arrow** pointing to `SimpleApprovalApp`. In the Properties panel under **Condition**, switch to the **JavaScript (JS) expression editor** and type:
+     ```javascript
+     vars.body.decision === "NEEDS_HUMAN_REVIEW"
+     ```
+   * Select the **vertical arrow** pointing down to the End Event. In the Properties panel, toggle **Make default path** to **ON**.
+5. Select the **`SimpleApprovalApp`** task block:
+   * In the Properties panel under **Inputs**, map the **Content** property to the variable:
+     ```javascript
+     vars.body.summary
+     ```
+   * Map the **Task Title** to:
+     ```javascript
+     "Order Approval Required - #" + vars.body.order_id
+     ```
+
+### Step 3: Running & Approving
+1. Click **Debug** in Studio Web.
+2. When the process pauses on the user task, select the `SimpleApprovalApp` block on the canvas, scroll down the **Details** panel on the right, and click the blue **`Open app task`** link.
+3. Click the **`Assign to self`** yellow bar at the top, then click **`Approve`** at the bottom of the form.
+4. Switch back to your Studio Web tab to verify that the execution resumes and completes successfully.
 
 ---
 
